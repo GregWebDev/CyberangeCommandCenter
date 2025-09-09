@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyberange Command Center - Alert Composer</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .icon-sm { width: 1rem; height: 1rem; }
+        .icon-md { width: 1.25rem; height: 1.25rem; }
+        .icon-lg { width: 1.5rem; height: 1.5rem; }
+        .icon-xl { width: 2rem; height: 2rem; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Notification Dropdown Component
+        const NotificationDropdown = ({ notification, isDarkMode, onClose }) => {
+            if (!notification) return null;
+
+            const getNotificationIcon = (type) => {
+                switch (type) {
+                    case 'success':
+                        return (
+                            <svg className="w-6 h-6 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        );
+                    case 'error':
+                        return (
+                            <svg className="w-6 h-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        );
+                    case 'warning':
+                        return (
+                            <svg className="w-6 h-6 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                            </svg>
+                        );
+                    default:
+                        return (
+                            <svg className="w-6 h-6 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        );
+                }
+            };
+
+            const getNotificationStyles = (type) => {
+                switch (type) {
+                    case 'success':
+                        return isDarkMode 
+                            ? 'bg-green-900 border-green-700 text-green-100' 
+                            : 'bg-green-50 border-green-200 text-green-800';
+                    case 'error':
+                        return isDarkMode 
+                            ? 'bg-red-900 border-red-700 text-red-100' 
+                            : 'bg-red-50 border-red-200 text-red-800';
+                    case 'warning':
+                        return isDarkMode 
+                            ? 'bg-yellow-900 border-yellow-700 text-yellow-100' 
+                            : 'bg-yellow-50 border-yellow-200 text-yellow-800';
+                    default:
+                        return isDarkMode 
+                            ? 'bg-blue-900 border-blue-700 text-blue-100' 
+                            : 'bg-blue-50 border-blue-200 text-blue-800';
+                }
+            };
+
+            return (
+                <div className="fixed top-0 left-0 right-0 z-50 transform transition-transform duration-300 ease-in-out">
+                    <div className={`mx-4 mt-4 p-4 rounded-lg border shadow-lg ${getNotificationStyles(notification.type)}`}>
+                        <div className="flex items-start space-x-3">
+                            <div className="flex-shrink-0">
+                                {getNotificationIcon(notification.type)}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <div className="flex items-center justify-between">
+                                    <h3 className="text-lg font-semibold">
+                                        NEW INTELL: {notification.title}
+                                    </h3>
+                                    <button
+                                        onClick={onClose}
+                                        className={`ml-4 p-1 rounded-full hover:${isDarkMode ? 'bg-gray-700' : 'bg-gray-200'} transition-colors`}
+                                    >
+                                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <p className="mt-2 text-sm opacity-90">
+                                    {notification.message}
+                                </p>
+                                {notification.alertId && (
+                                    <div className="mt-3 p-2 rounded bg-black bg-opacity-20">
+                                        <p className="text-xs font-mono">
+                                            Alert ID: {notification.alertId}
+                                        </p>
+                                    </div>
+                                )}
+                                {notification.details && (
+                                    <div className="mt-3 p-2 rounded bg-black bg-opacity-20">
+                                        <p className="text-xs">
+                                            {notification.details}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Recent Activity Component
+        const RecentActivity = ({ activities, isDarkMode }) => {
+            const getActivityIcon = (type) => {
+                switch (type) {
+                    case 'alert_sent':
+                        return (
+                            <svg className="w-4 h-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                            </svg>
+                        );
+                    case 'plugin_used':
+                        return (
+                            <svg className="w-4 h-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                            </svg>
+                        );
+                    case 'scenario_selected':
+                        return (
+                            <svg className="w-4 h-4 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                        );
+                    default:
+                        return (
+                            <svg className="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        );
+                }
+            };
+
+            const formatTime = (timestamp) => {
+                const now = new Date();
+                const time = new Date(timestamp);
+                const diffMs = now - time;
+                const diffMins = Math.floor(diffMs / 60000);
+                const diffHours = Math.floor(diffMs / 3600000);
+                const diffDays = Math.floor(diffMs / 86400000);
+
+                if (diffMins < 1) return 'Just now';
+                if (diffMins < 60) return `${diffMins}m ago`;
+                if (diffHours < 24) return `${diffHours}h ago`;
+                return `${diffDays}d ago`;
+            };
+
+            const getSeverityColor = (severity) => {
+                switch (severity) {
+                    case 'Critical': return 'text-red-600 bg-red-100';
+                    case 'High': return 'text-orange-600 bg-orange-100';
+                    case 'Medium': return 'text-yellow-600 bg-yellow-100';
+                    case 'Low': return 'text-green-600 bg-green-100';
+                    default: return 'text-gray-600 bg-gray-100';
+                }
+            };
+
+            return (
+                <div className={`w-80 ${isDarkMode ? 'bg-gray-800' : 'bg-white'} shadow-lg flex flex-col border-l ${isDarkMode ? 'border-gray-700' : 'border-gray-200'}`}>
+                    {/* Header */}
+                    <div className={`p-4 border-b ${isDarkMode ? 'border-gray-700' : 'border-gray-200'}`}>
+                        <h2 className={`text-lg font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                            <svg className="w-5 h-5 inline mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            Recent Activity
+                        </h2>
+                        <p className={`text-sm mt-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                            Latest alerts and actions
+                        </p>
+                    </div>
+
+                    {/* Activity List */}
+                    <div className="flex-1 overflow-y-auto p-4">
+                        {activities.length === 0 ? (
+                            <div className={`text-center py-8 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                                <svg className="w-12 h-12 mx-auto mb-3 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                                </svg>
+                                <p>No recent activity</p>
+                                <p className="text-xs mt-1">Create an alert to see activity here</p>
+                            </div>
+                        ) : (
+                            <div className="space-y-3">
+                                {activities.map((activity, index) => (
+                                    <div
+                                        key={index}
+                                        className={`p-3 rounded-lg border ${isDarkMode ? 'bg-gray-700 border-gray-600' : 'bg-gray-50 border-gray-200'} hover:${isDarkMode ? 'bg-gray-600' : 'bg-gray-100'} transition-colors`}
+                                    >
+                                        <div className="flex items-start space-x-3">
+                                            <div className="flex-shrink-0 mt-0.5">
+                                                {getActivityIcon(activity.type)}
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-center justify-between">
+                                                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'} truncate`}>
+                                                        {activity.title}
+                                                    </p>
+                                                    <span className={`text-xs ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                                                        {formatTime(activity.timestamp)}
+                                                    </span>
+                                                </div>
+                                                {activity.description && (
+                                                    <p className={`text-xs mt-1 ${isDarkMode ? 'text-gray-300' : 'text-gray-600'} line-clamp-2`}>
+                                                        {activity.description}
+                                                    </p>
+                                                )}
+                                                {activity.severity && (
+                                                    <div className="mt-2">
+                                                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getSeverityColor(activity.severity)}`}>
+                                                            {activity.severity}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                                {activity.alertId && (
+                                                    <p className={`text-xs mt-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'} font-mono`}>
+                                                        ID: {activity.alertId}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Footer */}
+                    <div className={`p-4 border-t ${isDarkMode ? 'border-gray-700' : 'border-gray-200'}`}>
+                        <button
+                            onClick={() => {
+                                // Clear all activities
+                                if (window.clearAllActivities) {
+                                    window.clearAllActivities();
+                                }
+                            }}
+                            className={`w-full py-2 px-3 text-sm rounded-lg transition-colors ${
+                                isDarkMode
+                                    ? 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                        >
+                            Clear All
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        // Simple Icon Component
+        const Icon = ({ name, className = "icon-md" }) => {
+            const icons = {
+                send: (
+                    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                    </svg>
+                ),
+                plugin: (
+                    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                    </svg>
+                ),
+                upload: (
+                    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                    </svg>
+                ),
+                moon: (
+                    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                    </svg>
+                ),
+                sun: (
+                    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                )
+            };
+            return icons[name] || null;
+        };
+
+        // Scenario Mapper
+        const scenarioMapper = {
+            'phishing_campaign': {
+                scenario: 'Phishing Email Campaign Detected',
+                actor: 'suspicious-sender@malicious-domain.com',
+                technique: 'Spear Phishing with Malicious Attachment',
+                severity: 'High',
+                details: {
+                    email_subject: 'URGENT: Your Account Security Alert - Action Required',
+                    sender_domain: 'malicious-domain.com',
+                    recipient_count: 150,
+                    campaign_id: 'PHISH-2024-001',
+                    threat_intel_score: 8.5,
+                    affected_departments: ['HR', 'Finance', 'IT']
+                }
+            },
+            'ransomware_attack': {
+                scenario: 'Ransomware Attack Detected',
+                actor: 'ransomware-actor@darkweb.onion',
+                technique: 'Ransomware Deployment via Email Attachment',
+                severity: 'Critical',
+                details: {
+                    ransomware_family: 'Ryuk',
+                    encrypted_files: 2500,
+                    ransom_amount: '$500,000',
+                    attack_vector: 'Email Attachment',
+                    affected_systems: 25,
+                    encryption_status: 'Active'
+                }
+            },
+            'apt_infiltration': {
+                scenario: 'APT Group Infiltration Attempt',
+                actor: 'APT28 (Fancy Bear)',
+                technique: 'Watering Hole Attack',
+                severity: 'Critical',
+                details: {
+                    threat_group: 'APT28',
+                    origin_country: 'Russia',
+                    target_sector: 'Government',
+                    attack_vector: 'Compromised website',
+                    iocs: {
+                        ip_addresses: ['192.168.1.100', '10.0.0.50'],
+                        domains: ['malicious-site.com', 'fake-login.net']
+                    }
+                }
+            },
+            'malware_outbreak': {
+                scenario: 'Malware Outbreak in Network',
+                actor: 'Criminal Organization',
+                technique: 'Ransomware Deployment',
+                severity: 'Critical',
+                details: {
+                    malware_family: 'Ryuk',
+                    affected_systems: 25,
+                    encryption_status: 'Active',
+                    ransom_demand: '$500,000',
+                    attack_timeline: {
+                        initial_infection: '2024-01-15T15:00:00Z',
+                        lateral_movement: '2024-01-15T15:30:00Z',
+                        encryption_started: '2024-01-15T16:00:00Z'
+                    }
+                }
+            },
+            'insider_threat': {
+                scenario: 'Insider Threat Activity Detected',
+                actor: 'Internal Employee - John Doe',
+                technique: 'Data Exfiltration via USB',
+                severity: 'High',
+                details: {
+                    employee_id: 'EMP-12345',
+                    department: 'Engineering',
+                    data_types: ['Source Code', 'Customer Data', 'Financial Records'],
+                    exfiltration_method: 'USB Device',
+                    data_volume: '2.5 GB',
+                    time_period: '2024-01-10 to 2024-01-15'
+                }
+            },
+            'ddos_attack': {
+                scenario: 'DDoS Attack on Web Infrastructure',
+                actor: 'Anonymous Hacker Group',
+                technique: 'Distributed Denial of Service',
+                severity: 'High',
+                details: {
+                    attack_type: 'Volumetric DDoS',
+                    target_services: ['Web Server', 'API Gateway', 'Database'],
+                    peak_traffic: '15 Gbps',
+                    attack_duration: '2 hours',
+                    source_ips: 50000,
+                    mitigation_status: 'Active'
+                }
+            },
+            'credential_stuffing': {
+                scenario: 'Credential Stuffing Attack Detected',
+                actor: 'Credential Harvesting Botnet',
+                technique: 'Automated Login Attempts',
+                severity: 'Medium',
+                details: {
+                    attack_vector: 'Web Application Login',
+                    compromised_accounts: 15,
+                    total_attempts: 5000,
+                    success_rate: '0.3%',
+                    source_countries: ['China', 'Russia', 'North Korea'],
+                    time_window: '24 hours'
+                }
+            },
+            'supply_chain_attack': {
+                scenario: 'Supply Chain Compromise Detected',
+                actor: 'Nation-State Actor',
+                technique: 'Software Supply Chain Attack',
+                severity: 'Critical',
+                details: {
+                    compromised_vendor: 'SoftwareCorp Inc.',
+                    affected_software: 'Enterprise Management Suite v2.1',
+                    distribution_method: 'Software Update',
+                    affected_customers: 500,
+                    backdoor_type: 'Remote Access Trojan',
+                    discovery_method: 'Behavioral Analysis'
+                }
+            },
+            'social_engineering': {
+                scenario: 'Social Engineering Attack Attempt',
+                actor: 'Social Engineer - Jane Smith',
+                technique: 'CEO Fraud (Business Email Compromise)',
+                severity: 'High',
+                details: {
+                    attack_type: 'CEO Fraud',
+                    target_employee: 'CFO - Sarah Johnson',
+                    requested_action: 'Wire Transfer',
+                    amount_requested: '$250,000',
+                    impersonated_identity: 'CEO - Michael Brown',
+                    communication_channel: 'Email'
+                }
+            },
+            'zero_day_exploit': {
+                scenario: 'Zero-Day Exploit Detected',
+                actor: 'Advanced Persistent Threat',
+                technique: 'Zero-Day Vulnerability Exploitation',
+                severity: 'Critical',
+                details: {
+                    vulnerability_type: 'Remote Code Execution',
+                    affected_software: 'Enterprise Web Server v3.2',
+                    cve_id: 'CVE-2024-XXXX',
+                    exploit_kit: 'Custom Framework',
+                    lateral_movement: 'Active',
+                    data_exfiltration: 'In Progress'
+                }
+            }
+        };
+
+        const AlertComposer = () => {
+            const [formData, setFormData] = useState({
+                scenario: '',
+                actor: '',
+                technique: '',
+                severity: 'Medium',
+                timestamp: new Date().toISOString().slice(0, 16),
+                details: '{}'
+            });
+            
+            const [errors, setErrors] = useState({});
+            const [isSubmitting, setIsSubmitting] = useState(false);
+            const [statusMessage, setStatusMessage] = useState('');
+            const [isDarkMode, setIsDarkMode] = useState(true);
+            const [plugins, setPlugins] = useState([]);
+            const [selectedPlugin, setSelectedPlugin] = useState(null);
+            const [activities, setActivities] = useState([]);
+            const [notification, setNotification] = useState(null);
+
+            // Load plugins on component mount
+            useEffect(() => {
+                loadPlugins();
+            }, []);
+
+            const loadPlugins = async () => {
+                try {
+                    const response = await axios.get('http://localhost:8000/plugins');
+                    setPlugins(response.data.plugins || []);
+                } catch (error) {
+                    console.error('Failed to load plugins:', error);
+                    setStatusMessage('Failed to load plugins');
+                }
+            };
+
+            const generatePluginAlert = async (pluginName) => {
+                try {
+                    const response = await axios.get(`http://localhost:8000/plugins/${pluginName}/generate`);
+                    const alertData = response.data.alert_data;
+                    
+                    setFormData({
+                        scenario: alertData.scenario || '',
+                        actor: alertData.actor || '',
+                        technique: alertData.technique || '',
+                        severity: alertData.severity || 'Medium',
+                        timestamp: alertData.timestamp ? new Date(alertData.timestamp).toISOString().slice(0, 16) : new Date().toISOString().slice(0, 16),
+                        details: JSON.stringify(alertData.details || {}, null, 2)
+                    });
+                    
+                    setSelectedPlugin(pluginName);
+                    setStatusMessage(`Loaded alert from ${pluginName}`);
+                    
+                    // Add activity
+                    addActivity({
+                        type: 'plugin_used',
+                        title: 'Plugin Alert Generated',
+                        description: `Generated alert using ${pluginName} plugin`,
+                        severity: alertData.severity || 'Medium'
+                    });
+                } catch (error) {
+                    console.error('Failed to generate plugin alert:', error);
+                    setStatusMessage(`Failed to generate alert from ${pluginName}`);
+                }
+            };
+
+            const handleScenarioChange = (scenarioKey) => {
+                if (scenarioKey && scenarioMapper[scenarioKey]) {
+                    const scenario = scenarioMapper[scenarioKey];
+                    setFormData({
+                        ...formData,
+                        scenario: scenario.scenario,
+                        actor: scenario.actor,
+                        technique: scenario.technique,
+                        severity: scenario.severity,
+                        details: JSON.stringify(scenario.details, null, 2)
+                    });
+                    
+                    // Add activity
+                    addActivity({
+                        type: 'scenario_selected',
+                        title: 'Scenario Selected',
+                        description: `Selected scenario: ${scenario.scenario}`,
+                        severity: scenario.severity
+                    });
+                }
+            };
+
+            const validateForm = () => {
+                const newErrors = {};
+                
+                if (!formData.scenario.trim()) newErrors.scenario = 'Scenario is required';
+                if (!formData.actor.trim()) newErrors.actor = 'Actor is required';
+                if (!formData.technique.trim()) newErrors.technique = 'Technique is required';
+                if (!formData.severity) newErrors.severity = 'Severity is required';
+                if (!formData.timestamp) newErrors.timestamp = 'Timestamp is required';
+                
+                // Validate JSON details
+                try {
+                    JSON.parse(formData.details);
+                } catch (e) {
+                    newErrors.details = 'Details must be valid JSON';
+                }
+                
+                setErrors(newErrors);
+                return Object.keys(newErrors).length === 0;
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                
+                if (!validateForm()) {
+                    setStatusMessage('Please fix validation errors');
+                    return;
+                }
+                
+                setIsSubmitting(true);
+                setStatusMessage('');
+                
+                try {
+                    const alertPayload = {
+                        ...formData,
+                        details: JSON.parse(formData.details),
+                        timestamp: new Date(formData.timestamp).toISOString()
+                    };
+                    
+                    const response = await axios.post('http://localhost:8000/emit-alert', alertPayload);
+                    
+                    setStatusMessage(`✅ Alert sent successfully! Alert ID: ${response.data.alert_id}`);
+                    
+                    // Show success notification
+                    showNotification({
+                        type: 'success',
+                        title: 'Alert Transmitted',
+                        message: `Alert "${formData.scenario}" has been successfully transmitted to Sentinel and logged in the system.`,
+                        alertId: response.data.alert_id,
+                        details: `Actor: ${formData.actor} | Severity: ${formData.severity}`
+                    });
+                    
+                    // Add activity
+                    addActivity({
+                        type: 'alert_sent',
+                        title: 'Alert Sent Successfully',
+                        description: `${formData.scenario} - ${formData.actor}`,
+                        severity: formData.severity,
+                        alertId: response.data.alert_id
+                    });
+                    
+                    // Reset form
+                    setFormData({
+                        scenario: '',
+                        actor: '',
+                        technique: '',
+                        severity: 'Medium',
+                        timestamp: new Date().toISOString().slice(0, 16),
+                        details: '{}'
+                    });
+                    setSelectedPlugin(null);
+                    
+                } catch (error) {
+                    console.error('Error sending alert:', error);
+                    const errorMessage = error.response?.data?.detail || error.message;
+                    setStatusMessage(`❌ Error: ${errorMessage}`);
+                    
+                    // Show error notification
+                    showNotification({
+                        type: 'error',
+                        title: 'Transmission Failed',
+                        message: `Failed to transmit alert "${formData.scenario}". Please check your connection and try again.`,
+                        details: `Error: ${errorMessage}`
+                    });
+                } finally {
+                    setIsSubmitting(false);
+                }
+            };
+
+            const toggleDarkMode = () => {
+                setIsDarkMode(!isDarkMode);
+            };
+
+            // Activity management functions
+            const addActivity = (activity) => {
+                const newActivity = {
+                    ...activity,
+                    id: Date.now() + Math.random(),
+                    timestamp: new Date().toISOString()
+                };
+                setActivities(prev => [newActivity, ...prev.slice(0, 49)]); // Keep last 50 activities
+            };
+
+            const clearAllActivities = () => {
+                setActivities([]);
+            };
+
+            // Notification management functions
+            const showNotification = (notificationData) => {
+                setNotification(notificationData);
+                // Auto-hide after 8 seconds
+                setTimeout(() => {
+                    setNotification(null);
+                }, 8000);
+            };
+
+            const hideNotification = () => {
+                setNotification(null);
+            };
+
+            // Make clearAllActivities available globally for the Recent Activity component
+            useEffect(() => {
+                window.clearAllActivities = clearAllActivities;
+                return () => {
+                    delete window.clearAllActivities;
+                };
+            }, []);
+
+            return (
+                <div className={`min-h-screen ${isDarkMode ? 'dark bg-gray-900' : 'bg-gray-50'}`}>
+                    {/* Notification Dropdown */}
+                    <NotificationDropdown 
+                        notification={notification} 
+                        isDarkMode={isDarkMode} 
+                        onClose={hideNotification} 
+                    />
+                    
+                    <div className="flex h-screen">
+                        {/* Sidebar */}
+                        <div className={`w-80 ${isDarkMode ? 'bg-gray-800' : 'bg-white'} shadow-lg flex flex-col`}>
+                            {/* Header */}
+                            <div className={`p-4 border-b ${isDarkMode ? 'border-gray-700' : 'border-gray-200'}`}>
+                                <div className="flex items-center justify-between">
+                                    <h1 className={`text-xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                                        Cyberange Command Center
+                                    </h1>
+                                    <button
+                                        onClick={toggleDarkMode}
+                                        className={`p-2 rounded-lg ${isDarkMode ? 'bg-gray-700 text-yellow-400 hover:bg-gray-600' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                                    >
+                                        {isDarkMode ? <Icon name="sun" className="icon-md" /> : <Icon name="moon" className="icon-md" />}
+                                    </button>
+                                </div>
+                                <p className={`text-sm mt-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                    Alert Composer & Threat Simulation
+                                </p>
+                            </div>
+
+                            {/* Plugins Section */}
+                            <div className="p-4">
+                                <h2 className={`text-lg font-semibold mb-3 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                                    <Icon name="plugin" className="icon-md inline mr-2" />
+                                    Plugins
+                                </h2>
+                                <div className="space-y-2">
+                                    {plugins.map((plugin, index) => (
+                                        <button
+                                            key={index}
+                                            onClick={() => generatePluginAlert(plugin.name)}
+                                            className={`w-full p-3 text-left rounded-lg border transition-colors ${
+                                                selectedPlugin === plugin.name
+                                                    ? isDarkMode
+                                                        ? 'bg-blue-600 border-blue-500 text-white'
+                                                        : 'bg-blue-50 border-blue-300 text-blue-900'
+                                                    : isDarkMode
+                                                        ? 'bg-gray-700 border-gray-600 text-gray-300 hover:bg-gray-600'
+                                                        : 'bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100'
+                                            }`}
+                                        >
+                                            <div className="font-medium">{plugin.display_name}</div>
+                                            <div className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                                                {plugin.description}
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Scenarios Section */}
+                            <div className="p-4">
+                                <h2 className={`text-lg font-semibold mb-3 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                                    Scenarios
+                                </h2>
+                                <select
+                                    onChange={(e) => handleScenarioChange(e.target.value)}
+                                    className={`w-full p-3 rounded-lg border ${
+                                        isDarkMode
+                                            ? 'bg-gray-700 border-gray-600 text-white'
+                                            : 'bg-white border-gray-300 text-gray-900'
+                                    }`}
+                                >
+                                    <option value="">Select a scenario...</option>
+                                    {Object.keys(scenarioMapper).map(key => (
+                                        <option key={key} value={key}>
+                                            {scenarioMapper[key].scenario}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+
+                        {/* Main Content */}
+                        <div className="flex-1 flex flex-col">
+                            {/* Status Message */}
+                            {statusMessage && (
+                                <div className={`p-4 ${isDarkMode ? 'bg-gray-800' : 'bg-white'} border-b ${isDarkMode ? 'border-gray-700' : 'border-gray-200'}`}>
+                                    <div className={`text-sm ${statusMessage.includes('✅') ? 'text-green-600' : statusMessage.includes('❌') ? 'text-red-600' : 'text-blue-600'}`}>
+                                        {statusMessage}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Form */}
+                            <div className="flex-1 p-6 flex flex-col items-center">
+                                <div className="mb-6 text-center">
+                                    <h2 className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                                        Create New Alert
+                                    </h2>
+                                    <p className={`text-sm mt-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                        Fill out the form below to create and send a new security alert
+                                    </p>
+                                </div>
+                                <form onSubmit={handleSubmit} className="max-w-2xl w-full">
+                                    <div className="space-y-6">
+                                        {/* Scenario */}
+                                        <div>
+                                            <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white' : 'text-gray-700'}`}>
+                                                Scenario *
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={formData.scenario}
+                                                onChange={(e) => setFormData({...formData, scenario: e.target.value})}
+                                                className={`w-full p-3 rounded-lg border ${
+                                                    errors.scenario
+                                                        ? 'border-red-500'
+                                                        : isDarkMode
+                                                            ? 'bg-gray-700 border-gray-600 text-white'
+                                                            : 'bg-white border-gray-300 text-gray-900'
+                                                }`}
+                                                placeholder="Enter scenario description"
+                                            />
+                                            {errors.scenario && <p className="text-red-500 text-sm mt-1">{errors.scenario}</p>}
+                                        </div>
+
+                                        {/* Actor */}
+                                        <div>
+                                            <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white' : 'text-gray-700'}`}>
+                                                Actor *
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={formData.actor}
+                                                onChange={(e) => setFormData({...formData, actor: e.target.value})}
+                                                className={`w-full p-3 rounded-lg border ${
+                                                    errors.actor
+                                                        ? 'border-red-500'
+                                                        : isDarkMode
+                                                            ? 'bg-gray-700 border-gray-600 text-white'
+                                                            : 'bg-white border-gray-300 text-gray-900'
+                                                }`}
+                                                placeholder="Enter threat actor"
+                                            />
+                                            {errors.actor && <p className="text-red-500 text-sm mt-1">{errors.actor}</p>}
+                                        </div>
+
+                                        {/* Technique */}
+                                        <div>
+                                            <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white' : 'text-gray-700'}`}>
+                                                Technique *
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={formData.technique}
+                                                onChange={(e) => setFormData({...formData, technique: e.target.value})}
+                                                className={`w-full p-3 rounded-lg border ${
+                                                    errors.technique
+                                                        ? 'border-red-500'
+                                                        : isDarkMode
+                                                            ? 'bg-gray-700 border-gray-600 text-white'
+                                                            : 'bg-white border-gray-300 text-gray-900'
+                                                }`}
+                                                placeholder="Enter attack technique"
+                                            />
+                                            {errors.technique && <p className="text-red-500 text-sm mt-1">{errors.technique}</p>}
+                                        </div>
+
+                                        {/* Severity */}
+                                        <div>
+                                            <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white' : 'text-gray-700'}`}>
+                                                Severity *
+                                            </label>
+                                            <select
+                                                value={formData.severity}
+                                                onChange={(e) => setFormData({...formData, severity: e.target.value})}
+                                                className={`w-full p-3 rounded-lg border ${
+                                                    errors.severity
+                                                        ? 'border-red-500'
+                                                        : isDarkMode
+                                                            ? 'bg-gray-700 border-gray-600 text-white'
+                                                            : 'bg-white border-gray-300 text-gray-900'
+                                                }`}
+                                            >
+                                                <option value="Low">Low</option>
+                                                <option value="Medium">Medium</option>
+                                                <option value="High">High</option>
+                                                <option value="Critical">Critical</option>
+                                            </select>
+                                            {errors.severity && <p className="text-red-500 text-sm mt-1">{errors.severity}</p>}
+                                        </div>
+
+                                        {/* Timestamp */}
+                                        <div>
+                                            <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white' : 'text-gray-700'}`}>
+                                                Timestamp *
+                                            </label>
+                                            <input
+                                                type="datetime-local"
+                                                value={formData.timestamp}
+                                                onChange={(e) => setFormData({...formData, timestamp: e.target.value})}
+                                                className={`w-full p-3 rounded-lg border ${
+                                                    errors.timestamp
+                                                        ? 'border-red-500'
+                                                        : isDarkMode
+                                                            ? 'bg-gray-700 border-gray-600 text-white'
+                                                            : 'bg-white border-gray-300 text-gray-900'
+                                                }`}
+                                            />
+                                            {errors.timestamp && <p className="text-red-500 text-sm mt-1">{errors.timestamp}</p>}
+                                        </div>
+
+                                        {/* Details */}
+                                        <div>
+                                            <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white' : 'text-gray-700'}`}>
+                                                Details (JSON) *
+                                            </label>
+                                            <textarea
+                                                value={formData.details}
+                                                onChange={(e) => setFormData({...formData, details: e.target.value})}
+                                                rows={6}
+                                                className={`w-full p-3 rounded-lg border font-mono text-sm ${
+                                                    errors.details
+                                                        ? 'border-red-500'
+                                                        : isDarkMode
+                                                            ? 'bg-gray-700 border-gray-600 text-white'
+                                                            : 'bg-white border-gray-300 text-gray-900'
+                                                }`}
+                                                placeholder='{"key": "value"}'
+                                            />
+                                            {errors.details && <p className="text-red-500 text-sm mt-1">{errors.details}</p>}
+                                        </div>
+
+                                        {/* Submit Button */}
+                                        <div>
+                                            <button
+                                                type="submit"
+                                                disabled={isSubmitting}
+                                                className={`w-full py-3 px-6 rounded-lg font-medium transition-colors flex items-center justify-center ${
+                                                    isSubmitting
+                                                        ? 'bg-gray-400 cursor-not-allowed'
+                                                        : isDarkMode
+                                                            ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                                                            : 'bg-blue-600 hover:bg-blue-700 text-white'
+                                                }`}
+                                            >
+                                                {isSubmitting ? (
+                                                    <>
+                                                        <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                        </svg>
+                                                        Sending Alert...
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Icon name="send" className="icon-md mr-2" />
+                                                        Send Alert
+                                                    </>
+                                                )}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                        {/* Recent Activity Panel */}
+                        <RecentActivity activities={activities} isDarkMode={isDarkMode} />
+                    </div>
+                </div>
+            );
+        };
+
+        // Render the app
+        ReactDOM.render(<AlertComposer />, document.getElementById('root'));
+    </script>
+</body>
+</html>

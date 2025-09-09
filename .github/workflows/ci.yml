@@ -1,0 +1,299 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [3.9, 3.10, 3.11, 3.12]
+
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+    
+    - name: Cache pip dependencies
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+        restore-keys: |
+          ${{ runner.os }}-pip-
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pytest pytest-asyncio httpx pytest-cov
+    
+    - name: Lint with flake8
+      run: |
+        pip install flake8
+        # Stop the build if there are Python syntax errors or undefined names
+        flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+        # Exit-zero treats all errors as warnings. The GitHub editor is 127 chars wide
+        flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+    
+    - name: Type check with mypy
+      run: |
+        pip install mypy
+        mypy . --ignore-missing-imports --no-strict-optional
+    
+    - name: Test with pytest
+      run: |
+        pytest tests/ -v --cov=. --cov-report=xml --cov-report=html
+    
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        file: ./coverage.xml
+        flags: unittests
+        name: codecov-umbrella
+        fail_ci_if_error: false
+
+  fastapi-test:
+    runs-on: ubuntu-latest
+    needs: test
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python 3.11
+      uses: actions/setup-python@v4
+      with:
+        python-version: 3.11
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pytest pytest-asyncio httpx
+    
+    - name: Start FastAPI server
+      run: |
+        python main.py &
+        sleep 10
+    
+    - name: Test FastAPI endpoints
+      run: |
+        python -c "
+        import requests
+        import json
+        from datetime import datetime, timezone
+        
+        # Test health endpoint
+        response = requests.get('http://localhost:8000/')
+        assert response.status_code == 200
+        print('✅ Health endpoint working')
+        
+        # Test emit-alert endpoint with valid data
+        alert_data = {
+            'scenario': 'Test Scenario',
+            'actor': 'test@example.com',
+            'severity': 'High',
+            'timestamp': datetime.now(timezone.utc).isoformat(),
+            'details': {'test': 'data'}
+        }
+        
+        response = requests.post('http://localhost:8000/emit-alert', json=alert_data)
+        assert response.status_code == 200
+        result = response.json()
+        assert result['status'] == 'success'
+        print('✅ Emit-alert endpoint working with valid data')
+        
+        # Test emit-alert endpoint with invalid data
+        invalid_alert_data = {
+            'scenario': 'Test Scenario',
+            'actor': 'test@example.com',
+            'severity': 'InvalidSeverity',  # Invalid severity
+            'timestamp': datetime.now(timezone.utc).isoformat(),
+            'details': {'test': 'data'}
+        }
+        
+        response = requests.post('http://localhost:8000/emit-alert', json=invalid_alert_data)
+        assert response.status_code == 422
+        print('✅ Emit-alert endpoint correctly rejects invalid data')
+        
+        print('🎉 All FastAPI tests passed!')
+        "
+    
+    - name: Test API documentation
+      run: |
+        python -c "
+        import requests
+        
+        # Test OpenAPI schema endpoint
+        response = requests.get('http://localhost:8000/openapi.json')
+        assert response.status_code == 200
+        schema = response.json()
+        assert 'paths' in schema
+        assert '/emit-alert' in schema['paths']
+        print('✅ OpenAPI schema endpoint working')
+        
+        # Test Swagger UI endpoint
+        response = requests.get('http://localhost:8000/docs')
+        assert response.status_code == 200
+        print('✅ Swagger UI endpoint working')
+        
+        print('🎉 All API documentation tests passed!')
+        "
+
+  integration-test:
+    runs-on: ubuntu-latest
+    needs: test
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python 3.11
+      uses: actions/setup-python@v4
+      with:
+        python-version: 3.11
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pytest pytest-asyncio httpx
+    
+    - name: Test scenario mapper
+      run: |
+        python -c "
+        from scenario_mapper import ScenarioMapper, get_scenario
+        
+        # Test scenario mapper functionality
+        mapper = ScenarioMapper()
+        scenarios = mapper.list_scenarios()
+        assert len(scenarios) > 0
+        print(f'✅ Found {len(scenarios)} scenarios')
+        
+        # Test getting a scenario
+        alert = get_scenario('phishing_campaign')
+        assert alert.scenario == 'Phishing Email Campaign Detected'
+        assert alert.severity in ['Low', 'Medium', 'High', 'Critical']
+        print('✅ Scenario mapper working correctly')
+        "
+    
+    - name: Test plugin system
+      run: |
+        python -c "
+        from plugins import PluginManager
+        
+        # Test plugin manager
+        manager = PluginManager()
+        loaded_count = manager.load_all_plugins()
+        assert loaded_count > 0
+        print(f'✅ Loaded {loaded_count} plugins')
+        
+        # Test plugin execution
+        plugins = manager.list_plugins()
+        if 'phishing_simulator' in plugins:
+            alert = manager.execute_plugin('phishing_simulator')
+            assert alert is not None
+            assert hasattr(alert, 'scenario')
+            print('✅ Plugin execution working correctly')
+        "
+    
+    - name: Test promptbook trigger
+      run: |
+        python -c "
+        from promptbook_trigger import PromptbookTrigger
+        
+        # Test promptbook trigger
+        trigger = PromptbookTrigger()
+        
+        # Test loading promptbook
+        try:
+            promptbook_data = trigger.load_promptbook('sample_promptbook.yaml')
+            assert 'promptbook' in promptbook_data
+            print('✅ Promptbook loading working')
+            
+            # Test scenario extraction
+            scenarios = trigger.extract_scenario_metadata(promptbook_data)
+            assert len(scenarios) > 0
+            print(f'✅ Extracted {len(scenarios)} scenarios')
+            
+        except FileNotFoundError:
+            print('⚠️  Sample promptbook not found, skipping promptbook tests')
+        "
+    
+    - name: Test logging system
+      run: |
+        python -c "
+        from logging_config import setup_logging, get_logger
+        
+        # Test logging setup
+        setup_logging(log_level='INFO', enable_console=False)
+        logger = get_logger('test')
+        logger.info('Test log message')
+        print('✅ Logging system working correctly')
+        "
+
+  security-scan:
+    runs-on: ubuntu-latest
+    needs: test
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python 3.11
+      uses: actions/setup-python@v4
+      with:
+        python-version: 3.11
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install bandit safety
+    
+    - name: Run Bandit security scan
+      run: |
+        bandit -r . -f json -o bandit-report.json || true
+        bandit -r . -f txt
+    
+    - name: Run Safety check
+      run: |
+        safety check --json --output safety-report.json || true
+        safety check
+
+  build-docker:
+    runs-on: ubuntu-latest
+    needs: [test, fastapi-test, integration-test]
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    
+    - name: Build Docker image
+      run: |
+        docker build -t cyberange-command-center:latest .
+    
+    - name: Test Docker image
+      run: |
+        docker run -d -p 8000:8000 --name test-container cyberange-command-center:latest
+        sleep 10
+        
+        # Test health endpoint
+        response=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/)
+        if [ $response -eq 200 ]; then
+          echo "✅ Docker container health check passed"
+        else
+          echo "❌ Docker container health check failed"
+          exit 1
+        fi
+        
+        docker stop test-container
+        docker rm test-container

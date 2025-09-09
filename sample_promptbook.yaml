@@ -1,0 +1,77 @@
+metadata:
+  name: "Sample Threat Scenarios"
+  version: "1.0.0"
+  description: "A collection of sample threat scenarios for testing"
+  author: "Cyberange Command Center"
+  created: "2024-01-01T00:00:00Z"
+
+scenarios:
+  phishing_campaign:
+    scenario: "Phishing Campaign Detected"
+    actor: "Unknown Threat Actor"
+    technique: "Spear Phishing"
+    severity: "High"
+    timestamp: "2024-01-15T10:30:00Z"
+    author: "admin"
+    details:
+      campaign_id: "PHISH-2024-001"
+      target_count: 150
+      success_rate: "12%"
+      indicators:
+        - "Suspicious email domains"
+        - "Malicious attachments"
+        - "Social engineering tactics"
+      recommended_actions:
+        - "Block identified domains"
+        - "Scan affected endpoints"
+        - "Conduct user awareness training"
+  
+  apt_infiltration:
+    scenario: "APT Group Infiltration Attempt"
+    actor: "APT28 (Fancy Bear)"
+    technique: "Watering Hole Attack"
+    severity: "Critical"
+    timestamp: "2024-01-15T14:45:00Z"
+    author: "editor"
+    details:
+      threat_group: "APT28"
+      origin_country: "Russia"
+      target_sector: "Government"
+      attack_vector: "Compromised website"
+      iocs:
+        ip_addresses: ["192.168.1.100", "10.0.0.50"]
+        domains: ["malicious-site.com", "fake-login.net"]
+        file_hashes: ["a1b2c3d4e5f6...", "f6e5d4c3b2a1..."]
+      mitre_techniques: ["T1189", "T1204.002", "T1059.001"]
+      recommended_actions:
+        - "Block identified IP addresses"
+        - "Monitor network traffic"
+        - "Update threat intelligence feeds"
+  
+  malware_outbreak:
+    scenario: "Malware Outbreak in Network"
+    actor: "Criminal Organization"
+    technique: "Ransomware Deployment"
+    severity: "Critical"
+    timestamp: "2024-01-15T16:20:00Z"
+    author: "john_doe"
+    details:
+      malware_family: "Ryuk"
+      affected_systems: 25
+      encryption_status: "Active"
+      ransom_demand: "$500,000"
+      attack_timeline:
+        initial_infection: "2024-01-15T15:00:00Z"
+        lateral_movement: "2024-01-15T15:30:00Z"
+        encryption_started: "2024-01-15T16:00:00Z"
+      recommended_actions:
+        - "Isolate affected systems"
+        - "Activate incident response plan"
+        - "Contact law enforcement"
+        - "Assess backup integrity"
+  
+  invalid_scenario:
+    scenario: "This scenario is missing required fields"
+    # Missing actor, severity, timestamp, details
+    technique: "Some technique"
+    author: "viewer"
